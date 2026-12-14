@@ -1,72 +1,60 @@
 #!/usr/bin/env python3
-"""Write a one-line excuse for oversleeping to /output/entry.txt."""
+"""Write a short, funny overslept excuse entry to a text file."""
 
 import argparse
 import os
 import sys
+from pathlib import Path
 
 ENTRY = "I set five alarms; they formed a union, went on strike, and my blanket seconded the motion."
-DEFAULT_OUTPUT_PATH = "/output/entry.txt"
-MAX_ENTRY_LENGTH = 120
+MAX_LENGTH = 120
+DEFAULT_OUTPUT = "/output/entry.txt"
 
 
-def validate_entry(text):
-    if not isinstance(text, str):
-        raise ValueError("entry must be a string")
-    if not text or not text.strip():
+def validate(entry: str) -> str:
+    """Validate the entry and return it unchanged if valid."""
+    if not entry or not entry.strip():
         raise ValueError("entry must not be empty")
-    if text != text.strip():
-        raise ValueError("entry must not have leading or trailing whitespace")
-    if len(text) > MAX_ENTRY_LENGTH:
-        raise ValueError(
-            f"entry must be at most {MAX_ENTRY_LENGTH} characters "
-            f"(got {len(text)}, {len(text) - MAX_ENTRY_LENGTH} over)"
-        )
-    if "\n" in text or "\r" in text:
+    if "\n" in entry or "\r" in entry:
         raise ValueError("entry must be a single line")
-    if "\t" in text or "  " in text:
-        raise ValueError("entry must use single spaces only")
-    if any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
-        raise ValueError("entry must not contain control characters")
-    if not text[0].isupper():
-        raise ValueError("entry must start with a capital letter")
-    if text[-1] not in ".!?":
-        raise ValueError("entry must end with sentence punctuation (. ! ?)")
-    if len(text.split()) < 3:
-        raise ValueError("entry must contain at least three words")
-    return text
+    if len(entry) > MAX_LENGTH:
+        raise ValueError(
+            f"entry is {len(entry)} characters; maximum is {MAX_LENGTH}"
+        )
+    return entry
 
 
-def write_entry(path, text):
-    parent = os.path.dirname(os.path.abspath(path))
-    os.makedirs(parent, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
+def write_entry(entry: str, output: str) -> Path:
+    """Write the entry to output, creating parent directories as needed."""
+    path = Path(output)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(entry + "\n", encoding="utf-8")
     os.chmod(path, 0o644)
+    return path
 
 
-def main(argv=None):
+def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
-        description="Write a one-line excuse for oversleeping."
+        description="Write a short overslept excuse entry."
     )
-    parser.add_argument("--output", default=DEFAULT_OUTPUT_PATH)
+    parser.add_argument(
+        "--output",
+        default=DEFAULT_OUTPUT,
+        help=f"output file path (default: {DEFAULT_OUTPUT})",
+    )
     args = parser.parse_args(argv)
+
     try:
-        text = validate_entry(ENTRY)
-        write_entry(args.output, text)
-    except Exception as exc:
-        print(f"error: failed to write entry to {args.output}: {exc}", file=sys.stderr)
+        entry = validate(ENTRY)
+    except ValueError as exc:
+        print(f"error: {exc}", file=sys.stderr)
         return 1
-    remaining = MAX_ENTRY_LENGTH - len(text)
-    print(f"entry: {text}")
-    print(
-        f"wrote {len(text)}/{MAX_ENTRY_LENGTH} characters "
-        f"({len(text.encode('utf-8'))} bytes, {len(text.split())} words, "
-        f"{remaining} characters to spare) to {args.output}"
-    )
-    print("validation: single line, within limit, sentence punctuation OK")
+
+    path = write_entry(entry, args.output)
+    print(entry)
+    print(f"Wrote {len(entry)} characters to {path}")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
